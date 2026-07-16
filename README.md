@@ -127,7 +127,27 @@ riskier, never reasons that helped them. That mirrors how real credit
 denial letters work in real life, you'd never tell someone "you were
 denied partly because of something good about you," that wouldn't make
 sense.
+## Results Summary
 
+| Model | ROC AUC | PR AUC |
+|---|---|---|
+| Logistic Regression (baseline) | 0.8597 | 0.3826 |
+| XGBoost (tuned) | **0.8691** | **0.4096** |
+| XGBoost (after 30 combination hyperparameter search) | 0.8699 | 0.4089 |
+| LightGBM (same settings as XGBoost) | 0.8690 | 0.4081 |
+
+5 fold cross validation confirms this is stable, not a lucky split:
+XGBoost 0.8662 plus or minus 0.0036, Logistic Regression 0.8532 plus or minus 0.0052.
+
+**KS statistic:** 0.58 (above 0.5 is considered a strong scorecard in credit risk)
+
+**Decision threshold:** 0.56, derived from assuming a missed default costs 10 times
+more than a wrongly declined good applicant, not the arbitrary default of 0.5.
+
+**Second dataset check:** the task description mentions imbalance is often under 2%.
+Give Me Some Credit is 6.68% imbalanced, so I additionally ran the full pipeline on
+the Credit Card Fraud dataset (0.17% imbalance, genuinely under 2%) to confirm the
+approach holds up under more extreme imbalance too. That comparison is in the notebook.
 **Why the decision threshold is 0.56, not the usual 0.5:** A model just
 gives you a probability, it doesn't automatically know where to draw the
 line between approve and decline. I calculated this threshold myself by
