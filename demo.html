@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Credit Risk Scoring — Demo</title>
+<style>
+  :root {
+    --approve: #34d399;
+    --approve-bg: #0f2e22;
+    --decline: #f87171;
+    --decline-bg: #3a1414;
+    --bg: #14161c;
+    --card: #1c1f28;
+    --field-bg: #23262f;
+    --text: #f0f1f4;
+    --muted: #9aa0ac;
+    --border: #33363f;
+    --accent: #4f7cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 40px 20px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  h1 { font-size: 24px; margin-bottom: 4px; color: var(--text); text-align: center; }
+  .subtitle { color: var(--muted); margin-bottom: 28px; font-size: 14px; text-align: center; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+  }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 16px 0; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; margin-bottom: 4px; color: var(--text); }
+  .field .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .field input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    background: var(--field-bg);
+    color: var(--text);
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  button:hover { background: #3f6ae0; }
+  button:disabled { background: #4a4d57; cursor: not-allowed; }
+
+  .result-placeholder { color: var(--muted); font-size: 14px; text-align: center; padding: 40px 0; }
+  .decision-badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.03em;
+  }
+  .decision-badge.approve { background: var(--approve-bg); color: var(--approve); }
+  .decision-badge.decline { background: var(--decline-bg); color: var(--decline); }
+
+  .score-row { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 6px 0; }
+  .score-value { font-size: 36px; font-weight: 700; color: var(--text); }
+  .score-label { color: var(--muted); font-size: 13px; }
+
+  .gauge-track { width: 100%; height: 10px; background: var(--field-bg); border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
+  .gauge-fill { height: 100%; border-radius: 6px; transition: width 0.4s ease; }
+  .threshold-note { font-size: 11px; color: var(--muted); margin-bottom: 20px; }
+
+  .reasons-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 20px 0 10px 0; }
+  .reason-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; background: var(--field-bg); border-radius: 8px; margin-bottom: 8px; font-size: 14px; color: var(--text);
+  }
+  .reason-rank { color: var(--muted); font-size: 12px; margin-right: 8px; }
+  .reason-impact { font-size: 12px; color: var(--muted); font-family: monospace; }
+
+  .error-box { background: var(--decline-bg); color: var(--decline); padding: 12px; border-radius: 8px; font-size: 13px; }
+  .loading { text-align: center; padding: 40px 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Credit Risk Scoring</h1>
+  <div class="subtitle">Applicant data in, a decision and plain English reasons out.</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Applicant Details</h2>
+
+      <form id="applicantForm">
+        <div class="field">
+          <label>Age</label>
+          <input type="number" id="age" value="35" min="18" max="110" required>
+        </div>
+        <div class="field">
+          <label>Credit line utilization (0 = none used, 1 = fully maxed)</label>
+          <input type="number" id="util" value="0.3" step="0.01" min="0" required>
+        </div>
+        <div class="field">
+          <label>Debt-to-income ratio</label>
+          <input type="number" id="debtRatio" value="0.35" step="0.01" min="0" required>
+        </div>
+        <div class="field">
+          <label>Monthly income ($, leave blank if not reported)</label>
+          <input type="number" id="income" value="5000" min="0">
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>Open credit lines/loans</label>
+            <input type="number" id="openLines" value="8" min="0" required>
+          </div>
+          <div class="field">
+            <label>Real estate loans/lines</label>
+            <input type="number" id="reLoans" value="1" min="0" required>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>Dependents</label>
+            <input type="number" id="dependents" value="1" min="0">
+          </div>
+          <div class="field">
+            <label>30-59 day late payments</label>
+            <input type="number" id="late3059" value="0" min="0" required>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>60-89 day late payments</label>
+            <input type="number" id="late6089" value="0" min="0" required>
+          </div>
+          <div class="field">
+            <label>90+ day late payments</label>
+            <input type="number" id="late90" value="0" min="0" required>
+          </div>
+        </div>
+        <button type="submit" id="submitBtn">Check Risk</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Result</h2>
+      <div id="result">
+        <div class="result-placeholder">Fill in the form and click "Check Risk" to see a live prediction.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('applicantForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+
+  const submitBtn = document.getElementById('submitBtn');
+  const resultDiv = document.getElementById('result');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Scoring...';
+  resultDiv.innerHTML = '<div class="loading">Running the model...</div>';
+
+  const incomeVal = document.getElementById('income').value;
+  const dependentsVal = document.getElementById('dependents').value;
+
+  const payload = {
+    "RevolvingUtilizationOfUnsecuredLines": parseFloat(document.getElementById('util').value),
+    "age": parseInt(document.getElementById('age').value),
+    "NumberOfTime30-59DaysPastDueNotWorse": parseInt(document.getElementById('late3059').value),
+    "DebtRatio": parseFloat(document.getElementById('debtRatio').value),
+    "NumberOfOpenCreditLinesAndLoans": parseInt(document.getElementById('openLines').value),
+    "NumberOfTimes90DaysLate": parseInt(document.getElementById('late90').value),
+    "NumberRealEstateLoansOrLines": parseInt(document.getElementById('reLoans').value),
+    "NumberOfTime60-89DaysPastDueNotWorse": parseInt(document.getElementById('late6089').value),
+  };
+  if (incomeVal !== "") payload["MonthlyIncome"] = parseFloat(incomeVal);
+  if (dependentsVal !== "") payload["NumberOfDependents"] = parseFloat(dependentsVal);
+
+  try {
+    const response = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const errData = await response.json();
+      throw new Error(typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail));
+    }
+
+    const data = await response.json();
+    renderResult(data);
+
+  } catch (err) {
+    resultDiv.innerHTML = `<div class="error-box">Error: ${err.message}</div>`;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Check Risk';
+  }
+});
+
+function renderResult(data) {
+  const resultDiv = document.getElementById('result');
+  const isDecline = data.decision === 'DECLINE';
+  const pct = (data.risk_score * 100).toFixed(1);
+  const thresholdPct = (data.threshold_used * 100).toFixed(0);
+  const badgeClass = isDecline ? 'decline' : 'approve';
+  const barColor = isDecline ? 'var(--decline)' : 'var(--approve)';
+
+  let reasonsHtml = '';
+  if (data.top_reasons.length === 0) {
+    reasonsHtml = '<div class="reason-item">No risk-increasing factors identified for this applicant.</div>';
+  } else {
+    data.top_reasons.forEach((r, i) => {
+      reasonsHtml += `
+        <div class="reason-item">
+          <span><span class="reason-rank">#${i+1}</span>${r.reason}</span>
+          <span class="reason-impact">+${r.impact.toFixed(3)}</span>
+        </div>`;
+    });
+  }
+
+  resultDiv.innerHTML = `
+    <span class="decision-badge ${badgeClass}">${data.decision}</span>
+    <div class="score-row">
+      <div class="score-value">${pct}%</div>
+      <div class="score-label">predicted default risk</div>
+    </div>
+    <div class="gauge-track">
+      <div class="gauge-fill" style="width:${pct}%; background:${barColor};"></div>
+    </div>
+    <div class="threshold-note">Decision threshold: ${thresholdPct}% (derived from a 10:1 cost assumption — see notebook)</div>
+    <div class="reasons-title">Top reasons behind this decision</div>
+    ${reasonsHtml}
+  `;
+}
+</script>
+</body>
+</html>
